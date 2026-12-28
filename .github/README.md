@@ -112,6 +112,18 @@ already has the hooks: **do not apply the patch there**, only put the module in 
 - **Playerbots** in the raid come along too. A bot of a Conquest of Azeroth class that never picked a Dungeon Finder
   role keeps the role of its talents.
 
+## DBCs
+
+The module needs no changed DBC, on the server or in the client:
+
+- `MapDifficulty` and `Map` player caps: the module raises the cap itself. Editing them instead breaks the "deaths in
+  5-player dungeons" statistic.
+- `BattlemasterList` `MaxGroupSize` (5 for Random Battleground): the server's limit is raised by the module. The client
+  checks its own copy when a raid clicks **Join as Group** and answers "Group is too large"; the leader's plain **Join
+  Battle** queues the whole raid instead (`LeaderQueuesRaid`). Only to make **Join as Group** work as well, a client
+  patch with `MaxGroupSize` 10 is needed; it has to outrank every other patch that holds this DBC.
+- Dungeon Finder: the client lets a raid leader click **Join as Party**.
+
 ## Installing
 
 This section is for the CoA core; for From The Ashes see [above](#from-the-ashes-fta).

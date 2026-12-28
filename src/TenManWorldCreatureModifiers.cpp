@@ -19,6 +19,7 @@
 #include "Map.h"
 #include "ScriptMgr.h"
 #include "SpellInfo.h"
+#include "TenManWorldCompat.h"
 #include "Unit.h"
 #include "UnitScript.h"
 #include "WorldScript.h"
@@ -73,7 +74,7 @@ namespace
     {
         return creature && !creature->IsPet() && !creature->IsTotem() && !creature->IsTrigger()
             && !creature->IsCritter() && !creature->GetCharmerOrOwnerPlayerOrPlayerItself()
-            && !IsTrainingDummy(creature);
+            && !TenManWorld::IsNpcBotOrPet(creature) && !IsTrainingDummy(creature);
     }
 
     Category CategoryOf(Creature const* creature)
@@ -82,7 +83,8 @@ namespace
             return Category::None;
 
         Map const* map = creature->FindMap();
-        if (!map || map->IsBattlegroundOrArena() || map->IsRaid() || map->IsScriptedPrivateInstance())
+        if (!map || map->IsBattlegroundOrArena() || map->IsRaid()
+            || TenManWorld::IsScriptedPrivateInstance(map) || TenManWorld::OwnsItsTuning(map, creature->GetEntry()))
             return Category::None;
 
         bool const elite = creature->GetCreatureTemplate()->rank != CREATURE_ELITE_NORMAL;
@@ -106,7 +108,8 @@ namespace
 
     float DamageMultiplier(Unit const* target, Unit const* attacker)
     {
-        if (!target || !attacker || !target->GetCharmerOrOwnerPlayerOrPlayerItself())
+        if (!target || !attacker
+            || (!target->GetCharmerOrOwnerPlayerOrPlayerItself() && !TenManWorld::IsNpcBotOrPet(target)))
             return 1.0f;
 
         Creature const* creature = attacker->ToCreature();
@@ -136,7 +139,8 @@ public:
 
     void OnAfterConfigLoad(bool /*reload*/) override
     {
-        g_enabled = sConfigMgr->GetOption<bool>(std::string(CONFIG_PREFIX) + "Enable", true);
+        g_enabled = sConfigMgr->GetOption<bool>(std::string(CONFIG_PREFIX) + "Enable",
+            TenManWorld::ENABLED_WITHOUT_CONFIG);
 
         for (size_t i = 0; i < DEFAULTS.size(); ++i)
         {
@@ -151,6 +155,95 @@ public:
             g_health[2].load(), g_damage[2].load(), g_health[3].load(), g_damage[3].load());
     }
 };
+
+#if TEN_MAN_WORLD_FTA
+
+// From The Ashes' MapCreatureRates writes the base health of a creature and takes any other change of it for a new
+// starting value, which it multiplies again. The module leaves the base alone here and uses the percentage on top.
+class TenManWorldCreatureModifiersHealthScript : public AllCreatureScript
+{
+    static constexpr char APPLIED_KEY[] = "TenManWorld.Health";
+
+    struct Applied : public DataMap::Base
+    {
+        float multiplier = 1.0f;
+    };
+
+public:
+    TenManWorldCreatureModifiersHealthScript() : AllCreatureScript("TenManWorldCreatureModifiersHealthScript") { }
+
+    void OnCreatureAddWorld(Creature* creature) override
+    {
+        Apply(creature, WantedMultiplier(creature), true);
+    }
+
+    // Respawn and entry change. A first spawn is not in the world yet: its saved health is still to be loaded.
+    void OnCreatureSelectLevel(CreatureTemplate const* /*cinfo*/, Creature* creature) override
+    {
+        if (creature->IsInWorld())
+            Apply(creature, WantedMultiplier(creature), true);
+    }
+
+    // Timewalking starts and ends while the creatures of the instance are already there.
+    void OnAllCreatureUpdate(Creature* creature, uint32 /*diff*/) override
+    {
+        Map const* map = creature->FindMap();
+        if (!map || !map->IsDungeon() || map->IsRaid())
+            return;
+
+        float const applied = AppliedMultiplier(creature);
+        if (applied != 1.0f && TenManWorld::OwnsItsTuning(map, creature->GetEntry()))
+            Apply(creature, 1.0f, false);
+    }
+
+private:
+    static float WantedMultiplier(Creature const* creature)
+    {
+        Category const category = CategoryOf(creature);
+        if (category == Category::None)
+            return 1.0f;
+
+        float const multiplier = g_health[size_t(category)].load(std::memory_order_relaxed);
+        return multiplier > 0.0f ? multiplier : 1.0f;
+    }
+
+    static float AppliedMultiplier(Creature const* creature)
+    {
+        Applied const* applied = creature->CustomData.Get<Applied>(APPLIED_KEY);
+        return applied ? applied->multiplier : 1.0f;
+    }
+
+    static void Apply(Creature* creature, float wanted, bool resetDamageRequirement)
+    {
+        float const applied = AppliedMultiplier(creature);
+        if (wanted == 1.0f && applied == 1.0f)
+            return;
+
+        uint32 const oldMaxHealth = creature->GetMaxHealth();
+        float const healthPct = oldMaxHealth ? float(creature->GetHealth()) / oldMaxHealth : 1.0f;
+        if (wanted != applied)
+        {
+            float const current = creature->GetPctModifierValue(UNIT_MOD_HEALTH, BASE_PCT);
+            creature->SetStatPctModifier(UNIT_MOD_HEALTH, BASE_PCT, current * wanted / applied);
+            creature->CustomData.GetDefault<Applied>(APPLIED_KEY)->multiplier = wanted;
+        }
+
+        creature->UpdateMaxHealth();
+        if (!creature->IsAlive())
+            return;
+
+        if (resetDamageRequirement)
+        {
+            // The share of damage players must deal for loot counts from full health.
+            creature->SetFullHealth();
+            creature->ResetPlayerDamageReq();
+        }
+
+        creature->SetHealth(std::max<uint32>(1, uint32(creature->GetMaxHealth() * healthPct)));
+    }
+};
+
+#else
 
 class TenManWorldCreatureModifiersHealthScript : public AllCreatureScript
 {
@@ -178,6 +271,8 @@ public:
         creature->ResetPlayerDamageReq();
     }
 };
+
+#endif
 
 class TenManWorldCreatureModifiersDamageScript : public UnitScript
 {

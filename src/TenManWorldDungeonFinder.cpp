@@ -10,6 +10,7 @@
  * and teleported into the dungeon, with the usual random dungeon rewards, cooldown and buff.
  */
 
+#include "Chat.h"
 #include "Config.h"
 #include "Containers.h"
 #include "Group.h"
@@ -20,6 +21,8 @@
 #include "PlayerScript.h"
 #include "RBAC.h"
 #include "ScriptMgr.h"
+#include "SharedDefines.h"
+#include "TenManWorldCompat.h"
 #include "World.h"
 #include "WorldScript.h"
 #include "WorldSession.h"
@@ -67,6 +70,49 @@ namespace
         uint8 const roles = chosenRoles & (PLAYER_ROLE_TANK | PLAYER_ROLE_HEALER | PLAYER_ROLE_DAMAGE);
         return roles ? roles : PLAYER_ROLE_DAMAGE;
     }
+
+    // The role a member other than the leader gets.
+    uint8 MemberRole(Player const* member)
+    {
+        uint8 const roles = sLFGMgr->GetRoles(member->GetGUID());
+#if TEN_MAN_WORLD_FTA
+        // A playerbot of a CoA class that can heal or deal damage plays the role of its Dungeon Finder seat. If it
+        // never chose one, it must not get "damage" here: without a role it follows its talents.
+        if (!(roles & (PLAYER_ROLE_TANK | PLAYER_ROLE_HEALER | PLAYER_ROLE_DAMAGE))
+            && IsAscensionClass(member->getClass()))
+            return 0;
+#endif
+        return AssignedRole(roles);
+    }
+
+#if TEN_MAN_WORLD_FTA
+    // The NPCbots of a member that are in the group, with their roles. False: they may not use the Dungeon Finder.
+    bool AddNpcBots(Player* member, Group const* group, LfgGuidSet& guids, LfgRolesMap& roles)
+    {
+        if (!member->HaveBot())
+            return true;
+
+        for (auto const& [guid, bot] : *member->GetBotMgr()->GetBotMap())
+        {
+            if (!bot || !group->IsMember(guid))
+                continue;
+
+            if (!BotCfg::IsNpcBotDungeonFinderEnabled())
+                return false;
+
+            uint8 role = PLAYER_ROLE_DAMAGE;
+            if (bot->GetBotRoles() & BOT_ROLE_TANK)
+                role = PLAYER_ROLE_TANK;
+            else if (bot->GetBotRoles() & BOT_ROLE_HEAL)
+                role = PLAYER_ROLE_HEALER;
+
+            guids.insert(guid);
+            roles[guid] = role;
+        }
+
+        return true;
+    }
+#endif
 
     LfgJoinResult CheckMember(Player* member, bool isLeader, bool random)
     {
@@ -146,10 +192,20 @@ namespace
 
             members.push_back(member);
             memberGuids.insert(member->GetGUID());
-            roles[member->GetGUID()] = AssignedRole(isLeader ? leaderRoles : sLFGMgr->GetRoles(member->GetGUID()));
+            roles[member->GetGUID()] = isLeader ? AssignedRole(leaderRoles) : MemberRole(member);
+
+#if TEN_MAN_WORLD_FTA
+            if (!AddNpcBots(member, group, memberGuids, roles))
+            {
+                ChatHandler(leader->GetSession()).SendSysMessage(
+                    "Using npcbots in Dungeon Finder is restricted. Contact your administration.");
+                joinData.result = LFG_JOIN_PARTY_NOT_MEET_REQS;
+                return joinData;
+            }
+#endif
         }
 
-        if (members.size() != group->GetMembersCount())
+        if (memberGuids.size() != group->GetMembersCount())
         {
             joinData.result = LFG_JOIN_DISCONNECTED;
             return joinData;
@@ -183,9 +239,8 @@ namespace
         sLFGMgr->SetLeader(gguid, leader->GetGUID());
         leader->GetSession()->SendLfgJoinResult(joinData);
 
-        for (Player* member : members)
+        for (ObjectGuid const& guid : memberGuids)
         {
-            ObjectGuid const guid = member->GetGUID();
             uint8 const role = roles[guid] | (guid == proposal.leader ? PLAYER_ROLE_LEADER : 0);
 
             LfgProposalPlayer& proposalPlayer = proposal.players[guid];
@@ -198,12 +253,13 @@ namespace
             sLFGMgr->SetSelectedDungeons(guid, selected);
             sLFGMgr->SetRoles(guid, role);
             sLFGMgr->SetState(guid, LFG_STATE_DUNGEON);
-
-            SendGroupFound(member, selected, comment);
         }
 
+        for (Player* member : members)
+            SendGroupFound(member, selected, comment);
+
         LOG_DEBUG("module", "10 Man World: raid {} led by {} ({} members) sent to dungeon {} (random {}).",
-            gguid.ToString(), leader->GetName(), members.size(), dungeonId, randomDungeonId);
+            gguid.ToString(), leader->GetName(), memberGuids.size(), dungeonId, randomDungeonId);
 
         sLFGMgr->MakeNewGroup(proposal);
         return joinData;
@@ -259,7 +315,7 @@ public:
 
     void OnAfterConfigLoad(bool /*reload*/) override
     {
-        g_enabled = sConfigMgr->GetOption<bool>(ENABLE_CONFIG_KEY, true);
+        g_enabled = sConfigMgr->GetOption<bool>(ENABLE_CONFIG_KEY, TenManWorld::ENABLED_WITHOUT_CONFIG);
         uint32 const maxMembers = sConfigMgr->GetOption<uint32>(MAX_MEMBERS_CONFIG_KEY, DEFAULT_MAX_MEMBERS);
         g_maxMembers = std::clamp<uint32>(maxMembers, MAXGROUPSIZE, MAXRAIDSIZE);
     }

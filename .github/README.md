@@ -95,7 +95,26 @@ Copy `conf/mod-10-man-world.conf.dist` to `mod-10-man-world.conf` in the server'
 | `TenManWorld.CreatureModifiers.Enable` | `1` | `0` leaves creature health and damage unchanged. Reloadable. |
 | `TenManWorld.CreatureModifiers.<Area>.<Rank>.Health` / `.Damage` | see table above | `World.Normal`, `World.Elite`, `Dungeon.Normal`, `Dungeon.Elite`; `1.0` = unchanged. Reloadable (health applies to creatures spawned afterwards). |
 
+## From The Ashes (FTA)
+
+The module also runs on [Brytenwally/AzerothCore_FTA](https://github.com/Brytenwally/AzerothCore_FTA). Its core
+already has the hooks: **do not apply the patch there**, only put the module in `modules/mod-10-man-world`.
+
+- **Nothing happens without the config file.** On FTA all three parts stay off until `mod-10-man-world.conf` (or its
+  `.conf.dist`) is in the server's module config directory.
+- **The creature multipliers stack with FTA's own rates** (`Rate.Creature.Map.*` in `worldserver.conf`). With FTA's
+  1.15 for normal creatures in the Eastern Kingdoms, 4x health makes 4.6x. Set those to `1.0`, or lower the values
+  here, for the plain 4x.
+- **Not multiplied**, because their own code tunes them: the Dark Portal siege and its vanguard, the Well of Eternity,
+  the holiday bosses (Coren Direbrew, the Headless Horseman, Ahune) and active Timewalking instances.
+- **NPCbots** in the raid count as members: they join the Dungeon Finder with the raid if `NpcBot` settings allow
+  them there, and take the multiplied damage like players. NPCbots and their pets are never multiplied themselves.
+- **Playerbots** in the raid come along too. A bot of a Conquest of Azeroth class that never picked a Dungeon Finder
+  role keeps the role of its talents.
+
 ## Installing
+
+This section is for the CoA core; for From The Ashes see [above](#from-the-ashes-fta).
 
 The module needs a few small core changes, shipped as `patches/mod-10-man-world-core.patch`. Apply the patch to the
 core **before** configuring and compiling; without it the module does not compile.

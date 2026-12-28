@@ -18,6 +18,7 @@
 #include "Player.h"
 #include "PlayerScript.h"
 #include "ScriptMgr.h"
+#include "TenManWorldCompat.h"
 #include "WorldScript.h"
 
 #include <algorithm>
@@ -90,7 +91,7 @@ public:
 
     void OnAfterConfigLoad(bool /*reload*/) override
     {
-        g_enabled = sConfigMgr->GetOption<bool>(ENABLE_CONFIG_KEY, true);
+        g_enabled = sConfigMgr->GetOption<bool>(ENABLE_CONFIG_KEY, TenManWorld::ENABLED_WITHOUT_CONFIG);
         uint32 const maxMembers = sConfigMgr->GetOption<uint32>(MAX_MEMBERS_CONFIG_KEY, DEFAULT_MAX_MEMBERS);
         g_maxMembers = std::clamp<uint32>(maxMembers, MAXGROUPSIZE, MAXRAIDSIZE);
         g_leaderQueuesRaid = sConfigMgr->GetOption<bool>(LEADER_QUEUES_RAID_CONFIG_KEY, true);

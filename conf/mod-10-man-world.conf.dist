@@ -64,7 +64,9 @@ TenManWorld.Battleground.LeaderQueuesRaid = 1
 #                     and damage over time); takes effect immediately on reload.
 #
 #                     The multipliers stack (multiply) with the fork's other scalers, such as
-#                     CoA.CreatureScaling, CoA.DungeonTuning and Mythic+.
+#                     CoA.CreatureScaling, CoA.DungeonTuning and Mythic+. On From The Ashes they stack with
+#                     Rate.Creature.Map.* in worldserver.conf; the Dark Portal siege, the Well of Eternity, the
+#                     holiday bosses and active Timewalking instances are not changed.
 #
 #        TenManWorld.CreatureModifiers.Enable: 1 (Default) applies the multipliers below
 #                                              0 = creatures keep their normal health and damage

@@ -40,6 +40,17 @@ Ask them to paste the notes when that history is needed, and never commit them h
   patch with `git diff` from a core checkout that has the change applied, check that it applies cleanly to the core's
   `main`, and then revert the core checkout.
 
+## Two cores
+
+- The module runs on the CoA core (with the patch) and on `Brytenwally/AzerothCore_FTA` ("From The Ashes"), where the
+  same hooks are committed in the core on `main`: a hook change goes into the patch and into that core.
+- `src/TenManWorldCompat.h` holds the differences (`TEN_MAN_WORLD_FTA`, found by `botmgr.h`). Check both cores after
+  each change.
+- On FTA, never write a creature's base health: its `MapCreatureRates_Apply.cpp` takes a changed base for a new
+  starting value and multiplies it again. The module uses the percentage modifier (`BASE_PCT`) there.
+- `TenManWorld::OwnsItsTuning` mirrors what FTA's `ShouldSkipCreature` skips (maps 901, 902, 939, holiday entries,
+  Timewalking's map flag): compare them after an FTA update.
+
 ## Building and checking
 
 - Build inside a core checkout with the patch applied and this repo in `modules/mod-10-man-world`. Use the core's

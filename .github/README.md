@@ -3,7 +3,8 @@
 A comprehensive AzerothCore module for a full 10-player World of Warcraft experience: a group of ten levels,
 quests, runs dungeons and plays battlegrounds together, as one raid.
 
-- **Dungeon Finder:** a raid of up to 10 players joins a dungeon instantly, with no role check and no queue.
+- **Dungeon Finder:** everybody who queues, alone, with a party or with a raid, gets a group of ten. Bots can take the
+  seats nobody else does.
 - **Random Battleground:** a raid of up to 10 players queues together.
 - **Creature modifiers:** open-world and dungeon creatures get more health and damage, so a group of ten finds mobs
   proportionally as difficult as a solo player or a five-player group did before.
@@ -12,25 +13,42 @@ quests, runs dungeons and plays battlegrounds together, as one raid.
 
 ## Dungeon Finder
 
-When the leader of a **raid group** opens the Dungeon Finder, picks a random dungeon (or one or more specific
-dungeons) and clicks **Join as Party**:
+Whoever queues for a random dungeon (or one or more specific ones), **alone, with a party or with a raid**, gets a
+group of ten:
 
 1. Every member is checked the way the Dungeon Finder normally checks a party: online, not in a battleground,
    no Deserter debuff, no Dungeon Finder cooldown for random dungeons, and the level/gear/attunement locks of the
    chosen dungeons.
-2. There is **no role check** and **no queue**. The leader keeps the roles they ticked; everyone else keeps the
-   role they last used in the Dungeon Finder, or damage if they never picked one.
-3. A dungeon is chosen from those every member can enter (the same selection a normal random dungeon uses,
-   including the "recently completed" filter), the raid becomes a Dungeon Finder group and every member is
-   teleported in straight away.
+2. The group needs **1 tank, 1 healer and 3 damage**. The **other five seats take any role**. The leader has the roles
+   they ticked; the others those they last used in the Dungeon Finder, or else what their specialization can play. A
+   group that leaves no room for a required role is refused.
+3. Players of the same faction waiting for the same dungeon are put together, the longest waiting first.
+4. Bots take the seats that are left (`FillWithBots`, needs [mod-playerbots](#bots)): the required roles first, then
+   one more tank and healer, and damage dealers. Alone you end up with 2 tanks, 2 healers and 6 damage.
+5. A full group becomes a Dungeon Finder raid and is teleported in at once. There is no window to accept: the client's
+   has five seats only. A chat message tells how many were found and which seats are open.
 
 From there it behaves like any Dungeon Finder group: random dungeon rewards on the final boss, the Dungeon Finder
-cooldown, the "Luck of the Draw" buff, the teleport in/out button and vote kicks.
+cooldown, the "Luck of the Draw" buff, the teleport in/out button and vote kicks. You can leave the queue as usual.
 
-Parties of five or fewer and raid (Raid Browser) selections are left to the normal Dungeon Finder.
+The normal Dungeon Finder for groups of five stays for the holiday bosses (which are not made harder), for bots that
+queue on their own, and for a party of five that replaces somebody in a dungeon. A raid can't replace members who left
+a running dungeon. Raid Browser selections are not touched.
+
+With `Instant = 1` there is no queue: a raid is sent in as it is the moment its leader clicks **Join as Party**, and
+players alone and parties have the normal Dungeon Finder.
 
 Five-player dungeons normally hold five players. The module raises that limit to `MaxMembers` only for players in
 a Dungeon Finder raid; every other group still meets the dungeon's own cap.
+
+### Bots
+
+The seats are filled by the bot pool of
+[mod-playerbots-COAFTA](https://github.com/Brytenwally/mod-playerbots-COAFTA): bots that are online and free, then
+offline ones, which log in for it. It needs `AiPlayerbot.BotPool.Size` above 0, `AiPlayerbot.BotPool.OnDemand = 1` and
+`AiPlayerbot.RandomBotJoinLfg = 1`. Bots are at least level 15 and within 2 levels of the players, after two minutes
+within 5 (`AiPlayerbot.CoaWorld.LfgBotLevelWindow`). Without the pool a group waits for players: use `Instant = 1`
+there. Other bot modules can use `src/TenManWorldQueue.h`.
 
 ## Random Battleground
 
@@ -87,8 +105,12 @@ Copy `conf/mod-10-man-world.conf.dist` to `mod-10-man-world.conf` in the server'
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `TenManWorld.DungeonFinder.Enable` | `1` | `0` turns instant raid queueing off; raids then get the usual "too many members" error. Reloadable. |
-| `TenManWorld.DungeonFinder.MaxMembers` | `10` | Largest raid allowed to queue, and the dungeon player cap for Dungeon Finder raids (5-40). Reloadable. |
+| `TenManWorld.DungeonFinder.Enable` | `1` | `0` turns groups of ten off; raids then get the usual "too many members" error. Reloadable. |
+| `TenManWorld.DungeonFinder.MaxMembers` | `10` | Size of the group, and the dungeon player cap for Dungeon Finder raids (5-40). Reloadable. |
+| `TenManWorld.DungeonFinder.Tanks` / `.Healers` / `.Damage` | `1` / `1` / `3` | Roles a group needs to start; the other seats take any role. Reloadable. |
+| `TenManWorld.DungeonFinder.FillWithBots` | `1` | Bots take the seats no player has taken. Reloadable. |
+| `TenManWorld.DungeonFinder.BotTanks` / `.BotHealers` | `1` / `1` | Tanks and healers among the free seats when bots fill them; the rest are damage dealers. Reloadable. |
+| `TenManWorld.DungeonFinder.Instant` | `0` | `1`: raids are sent in at once as they are, without a queue. Reloadable. |
 | `TenManWorld.Battleground.Enable` | `1` | `0` keeps the normal group size limit for Random Battleground. Reloadable. |
 | `TenManWorld.Battleground.MaxMembers` | `10` | Largest raid allowed to queue for Random Battleground (5-40, never above its team size). Reloadable. |
 | `TenManWorld.Battleground.LeaderQueuesRaid` | `1` | The raid leader's plain "Join Battle" for Random Battleground queues the whole raid. Reloadable. |
@@ -109,8 +131,7 @@ already has the hooks: **do not apply the patch there**, only put the module in 
   the holiday bosses (Coren Direbrew, the Headless Horseman, Ahune) and active Timewalking instances.
 - **NPCbots** in the raid count as members: they join the Dungeon Finder with the raid if `NpcBot` settings allow
   them there, and take the multiplied damage like players. NPCbots and their pets are never multiplied themselves.
-- **Playerbots** in the raid come along too. A bot of a Conquest of Azeroth class that never picked a Dungeon Finder
-  role keeps the role of its talents.
+- **Playerbots** in the group come along too, in the role of their talents.
 
 ## DBCs
 

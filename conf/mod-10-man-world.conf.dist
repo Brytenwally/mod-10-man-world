@@ -2,25 +2,56 @@
 
 ################################################################################################################
 #    10 Man World - Dungeon Finder
-#        Description: lets the leader of a raid group use the Dungeon Finder (random or specific
-#                     dungeons) with the whole raid. There is no role check and no queue: the
-#                     moment the leader clicks "Join as party" the raid becomes a Dungeon Finder
-#                     group and every member is teleported into the selected dungeon.
-#                     Parties of up to five and raid (LFR) selections keep the normal behaviour.
+#        Description: everybody who queues for a random or specific dungeon, alone, with a party or with a raid, gets a
+#                     group of ten. It needs the roles of an ordinary party (a tank, a healer, three damage); the
+#                     other seats are free for any role. Players waiting for the same dungeon are put together, and
+#                     bots take the seats that are left. A full group is teleported in at once.
+#                     Raid (LFR) selections, the holiday bosses and replacing somebody in a running dungeon keep the
+#                     normal behaviour.
 #
-#        TenManWorld.DungeonFinder.Enable: 1 (Default) enables instant raid queueing
-#                               0 = raid groups get the normal "too many members" refusal
-#                               Read at startup and on ".reload config".
+#        TenManWorld.DungeonFinder.Enable: 1 (Default) enables groups of ten
+#                               0 = the normal Dungeon Finder for groups of five; raids are refused
 #
-#        TenManWorld.DungeonFinder.MaxMembers: the largest raid allowed to queue. Default 10.
+#        TenManWorld.DungeonFinder.MaxMembers: the size of the group. Default 10. Clamped to 5-40.
 #                                   Five-player dungeons accept this many players from a Dungeon
 #                                   Finder raid; every other group keeps the dungeon's own cap.
-#                                   Clamped to 5-40. Read at startup and on ".reload config".
+#
+#        TenManWorld.DungeonFinder.Tanks:   tanks a group needs to start. Default 1
+#        TenManWorld.DungeonFinder.Healers: healers a group needs to start. Default 1
+#        TenManWorld.DungeonFinder.Damage:  damage dealers a group needs to start. Default 3
+#
+#        TenManWorld.DungeonFinder.FillWithBots: 1 (Default) bots take the seats no player has taken. Needs
+#                                   mod-playerbots with its bot pool (AiPlayerbot.BotPool.Size above 0,
+#                                   AiPlayerbot.BotPool.OnDemand = 1 and AiPlayerbot.RandomBotJoinLfg = 1 in
+#                                   playerbots.conf).
+#                                   0 = the group waits for players
+#
+#        TenManWorld.DungeonFinder.BotTanks:   tanks among the free seats, when bots fill them. Default 1
+#        TenManWorld.DungeonFinder.BotHealers: healers among them. Default 1
+#                                   The other free seats get damage dealers: a player alone ends up in a group of 2
+#                                   tanks, 2 healers and 6 damage. Players are not bound to it.
+#
+#        TenManWorld.DungeonFinder.Instant: 0 (Default)
+#                               1 = no queue: a raid is sent into the dungeon as it is the moment its leader clicks
+#                                   "Join as Party", without a role check, and without new members. Players alone and
+#                                   parties have the normal Dungeon Finder for groups of five.
+#
+#        All are read at startup and on ".reload config".
 #
 
 TenManWorld.DungeonFinder.Enable = 1
 
 TenManWorld.DungeonFinder.MaxMembers = 10
+
+TenManWorld.DungeonFinder.Tanks = 1
+TenManWorld.DungeonFinder.Healers = 1
+TenManWorld.DungeonFinder.Damage = 3
+
+TenManWorld.DungeonFinder.FillWithBots = 1
+TenManWorld.DungeonFinder.BotTanks = 1
+TenManWorld.DungeonFinder.BotHealers = 1
+
+TenManWorld.DungeonFinder.Instant = 0
 
 ################################################################################################################
 #    10 Man World - Random Battleground

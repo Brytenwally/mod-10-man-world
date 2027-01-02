@@ -34,6 +34,10 @@ Ask them to paste the notes when that history is needed, and never commit them h
 
 - `src/`: module sources. `TenManWorldLoader.cpp` defines `Addmod_10_man_worldScripts()`, which AzerothCore derives
   from the folder name, so the module must be cloned into `<core>/modules/mod-10-man-world`.
+- `src/TenManWorldDungeonFinder.cpp` keeps a queue of its own: members have `LFG_STATE_QUEUED`, but the core's `LFGQueue`
+  does not know them. An entry ends as soon as the core takes somebody out of that state. `TenManWorldQueueRules.h` (seats
+  and roles, no game types) is tested by `tests/test_queue_rules.cpp`; `TenManWorldQueue.h` is for bot modules
+  (mod-playerbots-COAFTA's bot pool reads it: a change there has to fit its `CoaTenManQueue.h`).
 - `conf/mod-10-man-world.conf.dist`: every setting, under the `TenManWorld.*` prefix.
 - `patches/mod-10-man-world-core.patch` and `patches/apply.sh`: core changes the module needs. They are applied to
   the core before building. Make core changes here, never as direct commits to the core repository. Regenerate the

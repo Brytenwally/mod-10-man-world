@@ -187,9 +187,9 @@ diff --git a/src/server/game/Scripting/ScriptMgr.h b/src/server/game/Scripting/S
 index 9bda98a8..ae5775ac 100644
 --- a/src/server/game/Scripting/ScriptMgr.h
 +++ b/src/server/game/Scripting/ScriptMgr.h
-@@ -482,6 +482,8 @@ public: /* PlayerScript */
-     bool OnPlayerNotSetArenaTeamInfoField(Player* player, uint8 slot, ArenaTeamInfoType type, uint32 value);
+@@ -491,6 +491,8 @@ public: /* PlayerScript */
      bool OnPlayerCanJoinLfg(Player* player, uint8 roles, lfg::LfgDungeonSet& dungeons, std::string const& comment);
+     bool OnPlayerCanLfgTeleport(Player* player);
      bool OnPlayerCanEnterMap(Player* player, MapEntry const* entry, InstanceTemplate const* instance, MapDifficulty const* mapDiff, bool loginCheck);
 +    void OnPlayerInstancePlayerLimit(Player* player, InstanceMap const* map, uint32& maxPlayers);
 +    void OnPlayerBattlegroundJoinAsGroup(Player* player, BattlegroundTypeId bgTypeId, uint8& joinAsGroup);
